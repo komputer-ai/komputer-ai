@@ -24,10 +24,10 @@ DEFAULT_TOOLS = [
     "Bash", "WebSearch", "WebFetch", "Read", "Write", "Edit", "Glob", "Grep", "Skill",
 ]
 
-# Tool search: with it, the CLI declares connector tools by name only once their
-# definitions would take more than 10% of the context, and the model loads the
-# ones it needs through this tool. Without it every definition is sent on every
-# turn. It is plumbing rather than a capability, so it is added to every agent,
+# Tool search: with it, the CLI declares every MCP tool (connectors and the
+# manager tools) by name only, and the model loads the definitions it needs
+# through this tool. Without it every definition is sent on every turn. It is
+# plumbing rather than a capability, so it is added to every agent,
 # allowlist or not; denying it by name in disallowedTools turns it off.
 TOOL_SEARCH = "ToolSearch"
 

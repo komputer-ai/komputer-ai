@@ -241,7 +241,7 @@ By default an agent gets komputer.ai's standard built-in tool set, plus **every*
 Bash  WebSearch  WebFetch  Read  Write  Edit  Glob  Grep  Skill
 ```
 
-The agent also always gets `ToolSearch`, so its connector tools don't fill its context; see [Large connectors and tool search](#large-connectors-and-tool-search).
+The agent also always gets `ToolSearch`, so its connector tools don't fill its context; see [Connectors and tool search](#connectors-and-tool-search).
 
 Two optional spec fields change that. `disallowedTools` removes specific tools; `allowedTools` restricts the agent to an explicit list. Both are optional — leave them unset and the agent behaves exactly as it always has.
 
@@ -436,9 +436,9 @@ They both stop a tool being used, but not in the same way — and the difference
 
 In both cases the agent cannot execute the tool; the difference is whether it knows the tool exists.
 
-### Large connectors and tool search
+### Connectors and tool search
 
-Every agent gets the built-in `ToolSearch` tool, whatever its `allowedTools` say. With it, once the connector tools' definitions would take more than about 10% of the context window, the agent's model is shown only their names and loads the full definitions of the ones it needs. Without it, every definition of every attached connector is sent on every turn: a connector with a couple of hundred tools adds well over 100k tokens to each request, which a scheduled agent pays again on each run once the prompt cache has expired.
+Every agent gets the built-in `ToolSearch` tool, whatever its `allowedTools` say. With it, the agent's model is shown only the names of its connector tools, whatever the connector's size, and loads the full definitions of the ones it needs. This includes a manager's own orchestration tools, such as `create_agent`. The cost is an extra step the first time an agent needs a tool. Without it, every definition of every attached connector is sent on every turn: a connector with a couple of hundred tools adds well over 100k tokens to each request, which a scheduled agent pays again on each run once the prompt cache has expired.
 
 To turn it off for an agent, so that every tool definition is sent up front, add `ToolSearch` to `disallowedTools`.
 
