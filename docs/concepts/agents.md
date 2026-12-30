@@ -241,6 +241,8 @@ By default an agent gets komputer.ai's standard built-in tool set, plus **every*
 Bash  WebSearch  WebFetch  Read  Write  Edit  Glob  Grep  Skill
 ```
 
+The agent also always gets `ToolSearch`, so its connector tools don't fill its context; see [Large connectors and tool search](#large-connectors-and-tool-search).
+
 Two optional spec fields change that. `disallowedTools` removes specific tools; `allowedTools` restricts the agent to an explicit list. Both are optional — leave them unset and the agent behaves exactly as it always has.
 
 ### `disallowedTools` — remove specific tools
@@ -426,13 +428,19 @@ They both stop a tool being used, but not in the same way — and the difference
 
 | | `disallowedTools` | `allowedTools` |
 |---|---|---|
-| Tool visible to the agent? | **No** — removed from its context entirely | **Yes** — it still sees non-listed tools |
+| Tool visible to the agent? | **No** — removed from its context entirely | **Yes** — it still sees non-listed tools (by name only, with tool search) |
 | Tool callable? | No | No — the call is refused at invocation |
 | What the agent is told | The tool simply doesn't exist | `<tool> is not in this agent's allowedTools` |
 
-So `disallowedTools` is also the better choice when you want to keep a large connector out of the agent's context altogether, since unseen tools don't consume tokens. `allowedTools` is the only way to express "just these two tools from this connector" — it refuses the rest at call time rather than hiding them.
+`allowedTools` is the only way to express "just these two tools from this connector" — it refuses the rest at call time rather than hiding them. Tool search keeps that cheap: an unlisted tool costs its name, not its definition.
 
 In both cases the agent cannot execute the tool; the difference is whether it knows the tool exists.
+
+### Large connectors and tool search
+
+Every agent gets the built-in `ToolSearch` tool, whatever its `allowedTools` say. With it, once the connector tools' definitions would take more than about 10% of the context window, the agent's model is shown only their names and loads the full definitions of the ones it needs. Without it, every definition of every attached connector is sent on every turn: a connector with a couple of hundred tools adds well over 100k tokens to each request, which a scheduled agent pays again on each run once the prompt cache has expired.
+
+To turn it off for an agent, so that every tool definition is sent up front, add `ToolSearch` to `disallowedTools`.
 
 ### Notes
 

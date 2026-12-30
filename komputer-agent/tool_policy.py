@@ -7,6 +7,10 @@ Enforcement notes (verified against claude-agent-sdk 0.2.83 / CLI 2.1.146):
     has to be enforced by a PreToolUse hook.
   - Deny beats allow unconditionally, so "deny mcp__x__* then allow
     mcp__x__one" yields nothing. Subsetting a connector must use the allowlist.
+  - ``tools`` also governs ``ToolSearch``, the built-in that lets the CLI defer
+    connector tool definitions and load them on demand. Leaving it out of
+    ``tools`` makes the CLI send every connector tool's definition on every
+    turn, so komputer always adds it (see ``TOOL_SEARCH``).
 """
 
 import json
@@ -14,11 +18,18 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# The built-in tools komputer grants when no allowlist is configured.
-# Order is preserved so the default path stays byte-for-byte as before.
+# The built-in tools komputer grants when no allowlist is configured
+# (TOOL_SEARCH below is added on top of these).
 DEFAULT_TOOLS = [
     "Bash", "WebSearch", "WebFetch", "Read", "Write", "Edit", "Glob", "Grep", "Skill",
 ]
+
+# Tool search: with it, the CLI declares connector tools by name only once their
+# definitions would take more than 10% of the context, and the model loads the
+# ones it needs through this tool. Without it every definition is sent on every
+# turn. It is plumbing rather than a capability, so it is added to every agent,
+# allowlist or not; denying it by name in disallowedTools turns it off.
+TOOL_SEARCH = "ToolSearch"
 
 
 def matches_pattern(tool_name: str, pattern: str) -> bool:
@@ -71,8 +82,8 @@ def build_tool_options(
 ) -> dict:
     """Compute SDK tool options from the agent's configured policy.
 
-    With no allowlist this reproduces komputer's historical configuration
-    exactly: the default built-ins plus an ``mcp__<name>__*`` entry per server.
+    With no allowlist: the default built-ins, ``ToolSearch``, and an
+    ``mcp__<name>__*`` entry per server.
 
     With an allowlist, the list fully REPLACES the defaults and the MCP
     wildcards are not auto-appended — the caller's list is the whole story.
@@ -85,6 +96,10 @@ def build_tool_options(
         # Built-ins are whatever the user listed that isn't an MCP tool; `tools`
         # only governs built-ins, so MCP entries must not leak into it.
         effective = [t for t in allowed if not is_denied(t, disallowed)]
+        if not is_denied(TOOL_SEARCH, disallowed) and TOOL_SEARCH not in effective:
+            # The hook must let it through, or the agent couldn't load the very
+            # connector tools its allowlist grants.
+            effective.append(TOOL_SEARCH)
         builtins = [t for t in effective if not t.startswith("mcp__")]
         return {
             "tools": builtins,
@@ -94,7 +109,7 @@ def build_tool_options(
             "effective_allowed": effective,
         }
 
-    tools = [t for t in DEFAULT_TOOLS if not is_denied(t, disallowed)]
+    tools = [t for t in DEFAULT_TOOLS + [TOOL_SEARCH] if not is_denied(t, disallowed)]
     allowed_tools = list(tools)
     for name in mcp_server_names:
         allowed_tools.append(f"mcp__{name}__*")
